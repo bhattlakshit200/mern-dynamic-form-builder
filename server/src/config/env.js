@@ -5,14 +5,13 @@ import dotenv from 'dotenv';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+const normalizeOrigin = (origin) => origin.trim().replace(/\/+$/, '');
+
 const parseOrigins = (value) => {
-  if (!value) {
+  if (!value || !value.trim()) {
     return ['http://localhost:5173'];
   }
-  return value
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+  return value.split(',').map(normalizeOrigin).filter(Boolean);
 };
 
 const rawMongoUri = process.env.MONGO_URI
@@ -26,4 +25,5 @@ export const config = {
   port: Number(process.env.PORT) || 5000,
   mongoUri: rawMongoUri,
   clientOrigins: parseOrigins(process.env.CLIENT_URL),
+  isVercel: Boolean(process.env.VERCEL),
 };
