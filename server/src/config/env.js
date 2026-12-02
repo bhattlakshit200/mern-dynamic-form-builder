@@ -18,7 +18,10 @@ const parseOrigins = (value) => {
 export const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 5000,
-  mongoUri:
-    process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/dynamic_form_builder',
+  mongoUri: (
+    process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/dynamic_form_builder'
+  )
+    .trim()
+    .replace(/\.+$/, ''),
   clientOrigins: parseOrigins(process.env.CLIENT_URL),
 };
