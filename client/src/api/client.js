@@ -1,5 +1,16 @@
-const API_BASE =
-  import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') || '/api';
+const resolveApiBase = () => {
+  const raw = import.meta.env.VITE_API_BASE_URL?.trim();
+  if (!raw) return '/api';
+
+  const trimmed = raw.replace(/\/+$/, '');
+  // If someone sets the backend origin without /api (e.g. https://api.example.com), append /api
+  if (/^https?:\/\//i.test(trimmed) && !trimmed.endsWith('/api')) {
+    return `${trimmed}/api`;
+  }
+  return trimmed;
+};
+
+const API_BASE = resolveApiBase();
 
 export class ApiError extends Error {
   constructor(message, status, details = null) {
