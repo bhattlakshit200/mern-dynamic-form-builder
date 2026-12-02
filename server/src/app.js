@@ -1,3 +1,4 @@
+
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -11,13 +12,17 @@ export const createApp = () => {
   const app = express();
 
   app.use(helmet());
+
   app.use(
     cors({
       origin(origin, callback) {
         if (!origin || config.clientOrigins.includes(origin)) {
           return callback(null, true);
         }
-        return callback(new Error(`Origin ${origin} not allowed by CORS`));
+
+        return callback(
+          new Error(`Origin ${origin} not allowed by CORS`)
+        );
       },
     })
   );
@@ -35,3 +40,7 @@ export const createApp = () => {
 
   return app;
 };
+
+const app = createApp();
+
+export default app;
