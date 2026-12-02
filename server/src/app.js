@@ -8,24 +8,46 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import apiRoutes from './routes/index.js';
 
+const isVercelAppOrigin = (origin) =>
+  /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin);
+
+const isOriginAllowed = (origin) => {
+  if (!origin) return true;
+  const normalized = origin.trim().replace(/\/+$/, '');
+
+  if (config.clientOrigins.includes('*')) return true;
+  if (config.clientOrigins.includes(normalized)) return true;
+
+  // On Vercel, allow Vercel frontend deployments automatically unless locked to a custom domain
+  if (config.isVercel && isVercelAppOrigin(normalized)) {
+    const hasCustomDomain = config.clientOrigins.some(
+      (o) => !o.includes('localhost') && !o.includes('127.0.0.1')
+    );
+    if (!hasCustomDomain || config.clientOrigins.some((o) => o.endsWith('.vercel.app'))) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
 export const createApp = () => {
   const app = express();
 
-  app.use(helmet());
+  const corsOptions = {
+    origin(origin, callback) {
+      return callback(null, isOriginAllowed(origin));
+    },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  };
+
+  app.use(cors(corsOptions));
+  app.options('*', cors(corsOptions));
 
   app.use(
-    cors({
-      origin(origin, callback) {
-        if (
-          !origin ||
-          config.clientOrigins.includes('*') ||
-          config.clientOrigins.includes(origin)
-        ) {
-          return callback(null, true);
-        }
-
-        return callback(new Error(`Origin ${origin} not allowed by CORS`));
-      },
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
     })
   );
 
@@ -49,7 +71,7 @@ export const createApp = () => {
 
   // Ensure MongoDB is connected in serverless environments (e.g. Vercel) where server.js is bypassed
   app.use('/api', async (req, _res, next) => {
-    if (req.path === '/health') {
+    if (req.path === '/health' || req.method === 'OPTIONS') {
       return next();
     }
     try {
