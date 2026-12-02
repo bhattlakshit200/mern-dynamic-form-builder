@@ -67,13 +67,7 @@ const resolveSrvToStandardUri = async (srvUri) => {
   return `mongodb://${authPrefix}${hosts.join(',')}/${dbName}?${mergedParams.toString()}`;
 };
 
-export const connectDatabase = async (uri = config.mongoUri) => {
-  if (!uri || uri.includes('<db_password>')) {
-    throw new Error(
-      'MONGO_URI in server/.env still contains "<db_password>". Replace it with your actual MongoDB Atlas password.'
-    );
-  }
-
+const connectWithFallback = async (uri) => {
   mongoose.set('strictQuery', true);
 
   try {
@@ -95,6 +89,33 @@ export const connectDatabase = async (uri = config.mongoUri) => {
   }
 };
 
+export const connectDatabase = async (uri = config.mongoUri) => {
+  if (!uri) {
+    throw new Error(
+      'MONGO_URI is not set. Configure MONGO_URI in server/.env or Vercel Project Environment Variables.'
+    );
+  }
+  if (uri.includes('<db_password>')) {
+    throw new Error(
+      'MONGO_URI still contains "<db_password>". Replace it with your actual MongoDB Atlas password.'
+    );
+  }
+
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+
+  if (!globalThis.__formcraftDbPromise) {
+    globalThis.__formcraftDbPromise = connectWithFallback(uri).catch((err) => {
+      globalThis.__formcraftDbPromise = null;
+      throw err;
+    });
+  }
+
+  return globalThis.__formcraftDbPromise;
+};
+
 export const disconnectDatabase = async () => {
+  globalThis.__formcraftDbPromise = null;
   await mongoose.disconnect();
 };
